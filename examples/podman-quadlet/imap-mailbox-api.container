@@ -1,0 +1,36 @@
+# Example: run the image as a rootless Podman container managed by
+# systemd (Quadlet). Copy to ~/.config/containers/systemd/ and adjust the
+# account names and secrets.
+#
+# Create the secrets first (values from stdin, never on the command line):
+#   printf '%s' "$VALUE" | podman secret create imap_mailbox_api_key -
+
+[Unit]
+Description=IMAP mailbox REST API
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/imap-mailbox-api:0.1.0
+ContainerName=imap-mailbox-api
+# The host network avoids the pasta process that rootless podman runs for
+# each container, which needs more memory than this server. Listen on
+# loopback only.
+Network=host
+Environment=LISTEN_ADDR=127.0.0.1:8642
+Environment=IMAP_HOST=imap.example.com
+Environment=ACCOUNTS=main
+Secret=imap_mailbox_api_key,type=env,target=API_KEY
+Secret=imap_mailbox_main_user,type=env,target=IMAP_USER_MAIN
+Secret=imap_mailbox_main_password,type=env,target=IMAP_PASSWORD_MAIN
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+# Needs the memory controller delegated to the user's cgroup.
+PodmanArgs=--memory=64m
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
